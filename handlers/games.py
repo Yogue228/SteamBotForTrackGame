@@ -38,15 +38,15 @@ async def add_game_bot(message: Message, state: FSMContext):
 @router_games.message(GameStates.waiting_url, is_correct_url)
 async def get_valid_url_for_add(message: Message, state: FSMContext, db: aiosqlite.Connection):
     logger.info(f"Получена ссылка от пользователя на добавление игры tg_id = {message.from_user.id}")
-    logger.info(f"get_valid_url_for_add обрались к parse_app_id")
+    logger.info(f"get_valid_url_for_add обралась к parse_app_id")
     if id_game := parse_app_id(message.text):
-        logger.info(f"get_valid_url_for_add обрались к get_game_info")
+        logger.info(f"get_valid_url_for_add обралась к get_game_info")
         if game_info := await get_game_info(id_game):
             name, price, final_price = game_info
             user_id = message.from_user.id
-            logger.info(f"get_valid_url_for_add обрались к add_game")
+            logger.info(f"get_valid_url_for_add обралась к add_game")
             await add_game(db, id_game, name, price, final_price)
-            logger.info(f"get_valid_url_for_add обрались к add_game")
+            logger.info(f"get_valid_url_for_add обралась к add_user_game")
             await add_user_game(db, user_id, id_game)
             await message.answer(f"Готово! Твоя игра {name} успешно добавлена. Ёе цена в данный момент: {final_price}")
         else:
@@ -89,7 +89,7 @@ async def delete_game_from_db(callback: CallbackQuery, db: aiosqlite.Connection)
     await delete_game(db, tg_id, game_id)
     await callback.message.edit_text("Игра успешно удалена!")  
     logger.info("delete_game_from_db обратилась к delete_unsed_game")
-    await delete_unsed_game
+    await delete_unsed_game(db)
 
 @router_games.message(F.text == "Список")
 async def game_list_for_user(message: Message, db: aiosqlite.Connection):

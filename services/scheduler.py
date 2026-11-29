@@ -29,6 +29,9 @@ async def send_price_change_notifications(bot, db: Connection, dp: Dispatcher):#
         await bot.send_message(tg_id, f"Вот список игр которые изменили свою цену:\n{message}")
     dp["list_game_id_price_for_send"].clear()
 
-async def wrapper_for_scheduler_func(bot, db:Connection, dp:Dispatcher):
-    await check_difference_price_games(db, dp)
-    await send_price_change_notifications(bot, db, dp)
+async def wrapper_for_scheduler_func(bot, db, dp):
+    try:
+        await check_difference_price_games(db, dp)
+        await send_price_change_notifications(bot, db, dp)
+    except Exception as e:
+        logger.error(f"Ошибка в планировщике: {e}", exc_info=True)

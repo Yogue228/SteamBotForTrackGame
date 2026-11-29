@@ -8,7 +8,7 @@ router_menu = Router()
 logger = logging.getLogger(__name__)
 
 def get_main_keyboard():
-    logger.info("Инифиилизация меню с кнопками")
+    logger.info("Инициализация меню с кнопками")
     menu = ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="Добавить игру"), KeyboardButton(text="Удалить игру")],

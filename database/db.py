@@ -5,7 +5,6 @@ from config import DB_PATH
 logger = logging.getLogger(__name__)
 
 async def init_db():
-    logger.info(f"{DB_PATH} была инициализирована")
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("PRAGMA foreign_keys = ON;")
 
@@ -30,4 +29,5 @@ async def init_db():
                                 FOREIGN KEY (id_game) REFERENCES games (id_game) ON DELETE CASCADE
                                 )
                                 """)
+        logger.info(f"{DB_PATH} была инициализирована")
         await db.commit()
