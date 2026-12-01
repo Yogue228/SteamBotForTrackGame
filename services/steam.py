@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 
 async def get_game_info(app_id):
     async with aiohttp.ClientSession() as session:
-        async with session.get(f"https://store.steampowered.com/api/appdetails?appids={app_id}&cc=ru") as response:
+        async with session.get(f"https://store.steampowered.com/api/appdetails?appids={app_id}&cc=ru", timeout=10) as response:
             logger.info(f"Идет оращение к Steam API app_id = {app_id}")
             data = await response.json()
             key = str(app_id)
