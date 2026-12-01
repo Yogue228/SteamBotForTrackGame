@@ -108,7 +108,7 @@ async def game_list_for_user(message: Message, db: aiosqlite.Connection):
         await message.answer("У тебя пока нет игр.")
 
 @router_games.message(F.text == "Проверить цены")
-async def check_price_games(message: Message, db: aiosqlite.Connection, dp: Dispatcher):
+async def check_price_games(message: Message, db: aiosqlite.Connection, list_game_id_price_for_send: list):
     tg_id = message.from_user.id
     logger.info("check_price_games обратилась к user_list_with_game_price")
     if answer_db := await user_list_with_game_price(db, tg_id):
@@ -127,7 +127,7 @@ async def check_price_games(message: Message, db: aiosqlite.Connection, dp: Disp
                         await new_price_for_game(db, id_game, final_price, price_formated)
                         answer_for_user.append(f"{name_game}: {price_formated}")
                         if not any(id_game == tpl[0] for tpl in dp["list_game_id_price_for_send"]):
-                            dp["list_game_id_price_for_send"].append((id_game, final_price, price_formated))
+                            list_game_id_price_for_send.append((id_game, final_price, price_formated))
                 else:
                     answer_for_user.append(f"По этой игре не удалось найти информацию: {name_game}")         
             if answer_for_user:
