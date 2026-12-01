@@ -1,12 +1,14 @@
 import logging
+from time import time
 from aiogram import Router, F
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, Message, CallbackQuery
-from database.queries import add_user_game, add_game, user_list_for_del, delete_game, delete_unsed_game, user_list, user_list_with_game_price, new_price_for_game
+from database.queries import add_user_game, add_game, user_list_for_del, delete_game, delete_unsed_game, user_list, user_list_with_game_price, new_price_for_game, replace_last_check_user, get_last_check_user
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.context import FSMContext
 from services.steam import get_game_info, parse_app_id
 from handlers.menu import get_main_keyboard
 from aiogram import Dispatcher
+from handlers.settings import INTERVAL_FOR_CHECK_PRICE_GAME_IN_MIN
 import aiosqlite
 
 router_games = Router()
@@ -93,39 +95,51 @@ async def delete_game_from_db(callback: CallbackQuery, db: aiosqlite.Connection)
 
 @router_games.message(F.text == "Список")
 async def game_list_for_user(message: Message, db: aiosqlite.Connection):
-    answer_for_user = []
-    logger.info(f"Пользователь выполнил запрос на вывод списка его игр tg_id = {message.from_user.id}")
-    logger.info("game_list_for_user обратилась к user_list")
-    if answer_db := await user_list(db, message.from_user.id):
+    tg_id = message.from_user.id
+    logger.info(f"Пользователь выполнил запрос на вывод списка его игр tg_id = {tg_id}")
+    logger.info(f"game_list_for_user обратилась к user_list tg_id = {tg_id}")
+    if answer_db := await user_list(db, tg_id):
+        answer_for_user = []
         for name_game, price in answer_db:
             answer_for_user.append(f"{name_game}: {price}")
         await message.answer("\n".join(answer_for_user))
     else:
-        logger.warning(f"У пользователя нет выбранных игр tg_id = {message.from_user.id}")
+        logger.warning(f"У пользователя нет выбранных игр tg_id = {tg_id}")
         await message.answer("У тебя пока нет игр.")
 
 @router_games.message(F.text == "Проверить цены")
 async def check_price_games(message: Message, db: aiosqlite.Connection, dp: Dispatcher):
-    answer_for_user = []
+    tg_id = message.from_user.id
     logger.info("check_price_games обратилась к user_list_with_game_price")
-    if answer_db := await user_list_with_game_price(db, message.from_user.id):
-        for name_game, id_game, price_kopeck in answer_db:
-            if (steam_response := await get_game_info(id_game)): 
-                _, final_price, price_formated = steam_response
-                if final_price != price_kopeck:
-                    await new_price_for_game(db, id_game, final_price, price_formated)
-                    answer_for_user.append(f"{name_game}: {price_formated}")
-                    if not any(id_game == tpl[0] for tpl in dp["list_game_id_price_for_send"]):
-                        dp["list_game_id_price_for_send"].append((id_game, final_price, price_formated))
+    if answer_db := await user_list_with_game_price(db, tg_id):
+        logger.info(f"check_price_games обратилась к get_last_check_user tg_id = {tg_id}")
+        last_check = await get_last_check_user(db, tg_id)
+        time_now = int(time())
+        diff = (time_now - last_check["last_check"]) // 60
+        if INTERVAL_FOR_CHECK_PRICE_GAME_IN_MIN <= diff:
+            logger.info(f"check_price_games обратилась к replace_last_check_user tg_id = {tg_id}")            
+            await replace_last_check_user(db, tg_id, time_now)
+            answer_for_user = []
+            for name_game, id_game, price_kopeck in answer_db:
+                if (steam_response := await get_game_info(id_game)): 
+                    _, final_price, price_formated = steam_response
+                    if final_price != price_kopeck:
+                        await new_price_for_game(db, id_game, final_price, price_formated)
+                        answer_for_user.append(f"{name_game}: {price_formated}")
+                        if not any(id_game == tpl[0] for tpl in dp["list_game_id_price_for_send"]):
+                            dp["list_game_id_price_for_send"].append((id_game, final_price, price_formated))
+                else:
+                    answer_for_user.append(f"По этой игре не удалось найти информацию: {name_game}")         
+            if answer_for_user:
+                await message.answer("\n".join(answer_for_user))
             else:
-                answer_for_user.append(f"По этой игре не удалось найти информацию: {name_game}")
-        if answer_for_user:
-            await message.answer("\n".join(answer_for_user))
+                logger.warning(f"В списке игр пользователя измнение цен не произошло tg_id = {tg_id}")
+                await message.answer("Твои игры в цене не изменились.")
         else:
-            logger.warning(f"В списке игр пользователя измнение цен не произошло tg_id = {message.from_user.id}")
-            await message.answer("Твои игры в цене не изменились.")
+            logger.warning(f"У пользователя не прошло достаточно времени с последнего вызова game_list_for_user tg_id = {tg_id}")
+            await message.answer(f"Еще не прошло {INTERVAL_FOR_CHECK_PRICE_GAME_IN_MIN} мин. с последнего вызова. Осталось: {INTERVAL_FOR_CHECK_PRICE_GAME_IN_MIN - diff} мин.")   
     else:
-        logger.warning(f"У пользователя нет игр в списке для проверки цен tg_id = {message.from_user.id}")
+        logger.warning(f"У пользователя нет игр в списке для проверки цен tg_id = {tg_id}")
         await message.answer("У тебя пока нет игр.")
 
 @router_games.message()

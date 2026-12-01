@@ -9,7 +9,8 @@ async def init_db():
         await db.execute("PRAGMA foreign_keys = ON;")
 
         await db.execute("""CREATE TABLE IF NOT EXISTS tg_users (
-                                tg_id INTEGER NOT NULL PRIMARY KEY
+                                tg_id INTEGER NOT NULL PRIMARY KEY,
+                                last_check INTEGER DEFAULT 0
                                 )
                                 """)
 

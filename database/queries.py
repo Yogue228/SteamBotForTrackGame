@@ -63,3 +63,13 @@ async def new_price_for_game(db, id_game, price, final_price):
     logger.info("Была вызвана SQL функция new_price_for_game")
     await db.execute("UPDATE games SET price = ?, final_price = ? WHERE id_game = ?", (price, final_price, id_game))
     await db.commit()    
+
+async def replace_last_check_user(db, tg_id, time):
+    logger.info("Была вызвана SQL функция replace_last_check_user")
+    await db.execute("UPDATE tg_users SET last_check = ? WHERE tg_id = ?", (time, tg_id))
+    await db.commit()  
+
+async def get_last_check_user(db, tg_id):
+    logger.info("Была вызвана SQL функция get_last_check_user")
+    async with db.execute("SELECT last_check FROM tg_users WHERE tg_id = ?", (tg_id,)) as cursor:
+        return await cursor.fetchone()
